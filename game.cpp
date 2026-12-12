@@ -96,33 +96,60 @@ bool GameRules::isPlayablePosition(const Game &game) {
     return false;
 }
 
-std::string trimText(const std::string &text) {
-    const std::string spaces = " \t\r\n";
-    const auto first = text.find_first_not_of(spaces);
-    if (first == std::string::npos) {
-        return "";
-    }
-    return text.substr(first, text.find_last_not_of(spaces) - first + 1);
+static bool isSpace(char symbol) {
+    return symbol == ' ' || symbol == '\t' || symbol == '\r' || symbol == '\n';
 }
 
-bool validPlayerName(const std::string &name) {
-    if (name.empty()) {
+int compareText(const char *left, const char *right) {
+    int index = 0;
+    while (left[index] != '\0' && left[index] == right[index]) {
+        ++index;
+    }
+    return static_cast<unsigned char>(left[index]) - static_cast<unsigned char>(right[index]);
+}
+
+bool copyText(char *destination, int capacity, const char *source) {
+    int length = 0;
+    while (length < capacity && source[length] != '\0') {
+        ++length;
+    }
+    if (length == capacity) {
         return false;
     }
+    for (int index = 0; index <= length; ++index) {
+        destination[index] = source[index];
+    }
+    return true;
+}
 
-    if (name[0] == '/') {
+void trimText(char *text) {
+    int start = 0;
+    while (isSpace(text[start])) {
+        ++start;
+    }
+    int length = 0;
+    while (text[start + length] != '\0') {
+        text[length] = text[start + length];
+        ++length;
+    }
+    while (length > 0 && isSpace(text[length - 1])) {
+        --length;
+    }
+    text[length] = '\0';
+}
+
+bool validPlayerName(const char *name) {
+    if (name[0] == '\0' || name[0] == '/' || isSpace(name[0])) {
         return false;
     }
-
-    if (trimText(name) != name) {
-        return false;
-    }
-
-    for (char ch: name) {
-        if (ch == '\r' || ch == '\n') {
+    for (int index = 0; index < NAME_CAPACITY; ++index) {
+        if (name[index] == '\0') {
+            return !isSpace(name[index - 1]);
+        }
+        const unsigned char symbol = static_cast<unsigned char>(name[index]);
+        if ((symbol < 32 && symbol != '\t') || symbol == 127) {
             return false;
         }
     }
-
-    return true;
+    return false;
 }
