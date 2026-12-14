@@ -2,21 +2,21 @@
 
 #include "game.h"
 
-using InputLine = char[512];
-
+using InputLine = char[512]; //максимум 511 байт текста и символ конца строки
 class ConsoleApp {
 public:
 
-void run();
+void run(); //запускает главное меню приложения
 
 private:
-    PlayerName firstPlayerName{};
+    PlayerName firstPlayerName{};  //изначально пустое имя
     PlayerName secondPlayerName{};
-    bool exitRequested = false;
+    bool exitRequested = false; //запросил ли пользователь выход
 
-    bool readInput(InputLine& line);
+
+    bool readInput(InputLine& line); //записывает ввод в исходный массив и возвращает статус ввода
     bool readNames();
-    void play(Game& game);
-    void printBoard(const Game& game) const;
-    void showScores();
+    void play(Game& game); //работает с самой партией без копий
+    void printBoard(const Game& game) const; //выводит поле, не меняя партию и данные объекта
+    void showScores(); //выводит таблицу побед
 };
