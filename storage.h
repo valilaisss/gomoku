@@ -1,6 +1,4 @@
-#ifndef GOMOKU_STORAGE_H
-#define GOMOKU_STORAGE_H
-
+#pragma once
 #include "game.h"
 
 constexpr int MAX_WINS = 1024;
@@ -24,4 +22,3 @@ public:
     static const char* loadScores(ScoreTable& scores);
 };
 
-#endif
