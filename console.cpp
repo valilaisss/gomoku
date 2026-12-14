@@ -2,26 +2,27 @@
 #include "storage.h"
 #include <iostream>
 
-namespace {
+namespace { // функции внутри нужны только в этом файле
 
 bool readCoordinate(const char*& cursor, int& value) {
     if (*cursor == '+') {
         ++cursor;
     }
     value = 0;
+     // проверяем что первый символ является цифрой
     if (*cursor < '0' || *cursor > '9') {
         return false;
     }
     while (*cursor >= '0' && *cursor <= '9') {
-        value = value * 10 + (*cursor - '0');
-        ++cursor;
+        value = value * 10 + (*cursor - '0'); // собираем число из символов
+        ++cursor; // переходим к следующему символу
         if (value > BOARD_SIZE) {
             return false;
         }
     }
     return value >= 1;
 }
-
+// получаем номер строки и столбца из введенного текста
 bool parseMove(const char* line, int& row, int& column) {
     if (!readCoordinate(line, row) || (*line != ' ' && *line != '\t')) {
         return false;
