@@ -9,16 +9,19 @@ constexpr char SAVE_HEADER[] = "GOMOKU_SAVE_1";
 constexpr char SCORES_HEADER[] = "GOMOKU_SCORES_1";
 constexpr char LIMIT_ERROR[] = "Журнал заполнен: достигнут предел в 1024 победы.";
 
+// Одна учтённая партия связывает её идентификатор с именем победителя.
 struct WinRecord {
     GameId id;
     PlayerName winner;
 };
 
+// Заполнены только элементы с индексами от 0 до count - 1.
 struct WinLog {
     WinRecord records[MAX_WINS];
     int count = 0;
 };
 
+// Проверяет ID партии. В нём должно быть ровно 32 символа из набора 0–9 и a–f.
 bool validId(const GameId& id) {
     for (int index = 0; index < ID_LENGTH; ++index) {
         const char digit = id[index];
@@ -29,6 +32,7 @@ bool validId(const GameId& id) {
     return id[ID_LENGTH] == '\0';
 }
 
+// Проверяет ID, имена обоих игроков и поле. Возвращает true, если партию можно продолжить.
 bool validGame(const Game& game) {
     return validId(game.gameId) && validPlayerName(game.firstPlayerName)
         && validPlayerName(game.secondPlayerName)
@@ -36,6 +40,7 @@ bool validGame(const Game& game) {
         && GameRules::isPlayablePosition(game);
 }
 
+// Читает сохранение по строкам и заполняет game. Проверяет, что вся партия прочитана правильно.
 bool readPosition(FileReader& file, Game& game) {
     char header[sizeof(SAVE_HEADER)];
     char turn[2];
@@ -62,6 +67,7 @@ bool readPosition(FileReader& file, Game& game) {
     return file.readLine(cells, sizeof(cells)) == LineResult::End && validGame(game);
 }
 
+// Ищет ID партии в журнале. Возвращает true, если победу в этой партии уже засчитали.
 bool alreadyRecorded(const WinLog& log, const GameId& id) {
     for (int index = 0; index < log.count; ++index) {
         if (compareText(log.records[index].id, id) == 0) {
@@ -71,6 +77,7 @@ bool alreadyRecorded(const WinLog& log, const GameId& id) {
     return false;
 }
 
+// Читает из файла ID партий и имена победителей и помещает их в log. Если файла ещё нет, журнал считается пустым.
 const char* readWins(WinLog& log) {
     FileReader file(SCORES.data);
     if (file.missing()) {
@@ -98,6 +105,7 @@ const char* readWins(WinLog& log) {
     }
 }
 
+// Прибавляет победителю одно очко. Если его имени ещё нет в рейтинге, сначала добавляет для него строку.
 void countWin(ScoreTable& scores, const PlayerName& winner) {
     int index = 0;
     while (index < scores.count && compareText(scores.entries[index].name, winner) != 0) {
@@ -111,6 +119,7 @@ void countWin(ScoreTable& scores, const PlayerName& winner) {
     ++scores.entries[index].wins;
 }
 
+// Решает, должен ли первый игрок стоять выше второго. Сравнивает число побед, а при равенстве — имена по байтам.
 bool higherScore(const ScoreEntry& left, const ScoreEntry& right) {
     if (left.wins == right.wins) {
         return compareText(left.name, right.name) < 0;
@@ -118,6 +127,7 @@ bool higherScore(const ScoreEntry& left, const ScoreEntry& right) {
     return left.wins > right.wins;
 }
 
+// Расставляет игроков по местам. Берёт очередную строку рейтинга и сдвигает соседние, пока не найдёт ей место.
 void sortScores(ScoreTable& scores) {
     for (int index = 1; index < scores.count; ++index) {
         const ScoreEntry entry = scores.entries[index];
@@ -130,8 +140,9 @@ void sortScores(ScoreTable& scores) {
     }
 }
 
-}
+} // namespace
 
+// Создаёт ID новой партии. Превращает 16 случайных байтов в 32 символа и записывает их в id.
 bool GameStorage::newGameId(GameId& id) {
     unsigned char bytes[16];
     if (!randomGameBytes(bytes)) {
@@ -146,6 +157,7 @@ bool GameStorage::newGameId(GameId& id) {
     return true;
 }
 
+// Проверяет партию и сохраняет её ID, имена, очередь хода и поле, чтобы игру можно было продолжить позже.
 const char* GameStorage::saveGame(const Game& game) {
     if (!validGame(game)) {
         return "Можно сохранить только корректную незавершённую партию.";
@@ -170,6 +182,7 @@ const char* GameStorage::saveGame(const Game& game) {
     return file.commit() ? nullptr : "Не удалось записать файл сохранения.";
 }
 
+// Загружает сохранение во временную партию loaded. Копирует её в game только после успешной проверки.
 const char* GameStorage::loadGame(Game& game) {
     FileReader file(SAVE.data);
     if (file.missing()) {
@@ -183,10 +196,12 @@ const char* GameStorage::loadGame(Game& game) {
     return nullptr;
 }
 
+// Записывает ID партии и имя победителя в журнал. Если такой ID уже есть, повторную победу пропускает.
 const char* GameStorage::recordWin(const GameId& id, const char* winner) {
     if (!validId(id) || !validPlayerName(winner)) {
         return "Некорректные данные победителя.";
     }
+    // Блокировку держим от чтения старого журнала до замены новой версией.
     WriteLock lock(SCORES.lock);
     if (!lock.acquired()) {
         return "Не удалось начать запись рейтинга. Проверьте права на папку и блокировку.";
@@ -213,12 +228,14 @@ const char* GameStorage::recordWin(const GameId& id, const char* winner) {
     return file.commit() ? nullptr : "Не удалось записать таблицу побед.";
 }
 
+// Читает журнал побед, считает очки каждого игрока и заполняет scores готовым рейтингом.
 const char* GameStorage::loadScores(ScoreTable& scores) {
     WinLog log;
     const char* error = readWins(log);
     if (error != nullptr) {
         return error;
     }
+    // Строк рейтинга не больше, чем проверенных записей журнала (MAX_WINS).
     scores.count = 0;
     for (int index = 0; index < log.count; ++index) {
         countWin(scores, log.records[index].winner);
