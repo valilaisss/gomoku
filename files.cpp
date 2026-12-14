@@ -84,3 +84,70 @@ LineResult FileReader::readLine(char* line, int capacity) {
         line[length++] = static_cast<char>(symbol);
     }
 }
+WriteLock::WriteLock(const char* directory) : path(nullptr) {
+#ifdef _WIN32
+    const int result = _mkdir(directory);
+#else
+    const int result = mkdir(directory, 0700);
+#endif
+    if (result == 0) {
+        path = directory;
+    }
+}
+
+WriteLock::~WriteLock() {
+    if (path != nullptr) {
+        rmdir(path);
+    }
+}
+
+FileWriter::FileWriter(const FilePaths& target)
+    : paths(target),
+      descriptor(open(target.temporary, O_WRONLY | O_CREAT | O_TRUNC | BINARY_MODE, 0600)),
+      failed(descriptor < 0), ownsTemporary(descriptor >= 0) {}
+
+FileWriter::~FileWriter() {
+    if (descriptor >= 0) {
+        close(descriptor);
+    }
+    if (ownsTemporary) {
+        unlink(paths.temporary);
+    }
+}
+
+void FileWriter::writeLine(const char* line) {
+    if (failed) {
+        return;
+    }
+    int length = 0;
+    while (line[length] != '\0') {
+        ++length;
+    }
+    failed = !writeBytes(descriptor, line, length) || !writeBytes(descriptor, "\n", 1);
+}
+
+bool FileWriter::commit() {
+    if (descriptor < 0) {
+        return false;
+    }
+    const int closeResult = close(descriptor);
+    descriptor = -1;
+    if (failed || closeResult != 0) {
+        return false;
+    }
+#ifdef _WIN32
+    const bool replaced = MoveFileExA(paths.temporary, paths.data, MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+    const bool replaced = renameat(AT_FDCWD, paths.temporary, AT_FDCWD, paths.data) == 0;
+#endif
+    ownsTemporary = !replaced;
+    return replaced;
+}
+
+bool randomGameBytes(unsigned char (&bytes)[16]) {
+#ifdef _WIN32
+    return BCryptGenRandom(nullptr, bytes, sizeof(bytes), BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
+#else
+    return getentropy(bytes, sizeof(bytes)) == 0;
+#endif
+}
