@@ -2,16 +2,18 @@
 #include "storage.h"
 #include <iostream>
 
-namespace { // функции внутри используются только в этом файле
+namespace { // ограничиваем использование вспомогательной функции этим файлом
 
-bool parseMove(const char* line, int& row, int& column) { // получаем две координаты из введенного текста
-    if (line[0] < '1' || line[0] > '9') { // проверяем что первый символ является цифрой от 1 до 9
-        return false; // первая координата неправильная
+// разбираем введенный текст и записываем координаты в row и column по ссылке
+// возвращаем true только если обе координаты введены правильно
+bool parseMove(const char* line, int& row, int& column) { 
+    if (line[0] < '1' || line[0] > '9') { 
+        return false;
     }
 
     int index = 1; // переходим к символу после первой цифры
     if (line[index] != ' ' && line[index] != '\t') {  // проверяем что после первой цифры есть пробел или табуляция
-        return false; // между координатами нет разделителя
+        return false;
     }
     
     // пропускаем все пробелы и табуляции между координатами
@@ -22,23 +24,23 @@ bool parseMove(const char* line, int& row, int& column) { // получаем д
     if (line[index] < '1' || line[index] > '9' // проверяем вторую цифру и убеждаемся что после нее ничего нет
 
         || line[index + 1] != '\0') {
-        return false; // вторая координата неправильная или есть лишний текст
+        return false;
     }
 
     row = line[0] - '0'; // превращаем первую цифру из символа в число
-    column = line[index] - '0'; // превращаем вторую цифру в число
+    column = line[index] - '0'; 
 
-    return true; // обе координаты получены правильно
+    return true; 
 }
 
-} // конец вспомогательных функций
+} 
 
 bool ConsoleApp::readInput(InputLine& line) { // считываем текст пользователя и проверяем не хочет ли он выйти
     while (true) { // повторяем ввод пока не получим строку или не завершим работу
         if (std::cin.getline(line, sizeof(line))) { // считываем целую строку в массив с учетом его размера
-            trimText(line); // убираем лишние пробелы по краям строки
+            trimText(line);
             exitRequested = compareText(line, "/exit") == 0; // проверяем команду выхода
-            return !exitRequested; // возвращаем false при выходе, иначе true
+            return !exitRequested;
         }
 
         // если строка слишком длинная, дочитываем ее оставшуюся часть
@@ -47,7 +49,7 @@ bool ConsoleApp::readInput(InputLine& line) { // считываем текст �
             std::cin.getline(line, sizeof(line)); // считываем оставшуюся часть строки
         }
         
-        if (std::cin.eof() || std::cin.bad()) {         // проверяем закончился ли ввод или произошла серьезная ошибка
+        if (std::cin.eof() || std::cin.bad()) { // проверяем закончился ли ввод или произошла серьезная ошибка
             exitRequested = true; // сообщаем приложению что нужно завершить работу
             return false; // продолжать ввод нельзя
         }
@@ -55,42 +57,45 @@ bool ConsoleApp::readInput(InputLine& line) { // считываем текст �
         std::cout << "Слишком длинная строка. Повторите ввод: ";
     }
 }
+// по очереди запрашиваем два разных допустимых имени
 bool ConsoleApp::readNames() {
-    PlayerName names[2]{}; // создаем два массива по 128 байт, все элементы изначально равны нулю
+    PlayerName names[2]{}; // временно храним имена чтобы не менять старые при отмене ввода
     InputLine line; // массив на 512 байт, в который будем записывать ввод
-    for (int index = 0; index < 2; ++index) { // index = 0 для первого игрока, index = 1 для второго
-        while (true) { // повторяем ввод одного имени пока оно не пройдет проверки
-            const char symbol = (index == 0) ? 'X' : 'O'; // если index равен 0, записываем X, иначе O
+    for (int index = 0; index < 2; ++index) {
+        while (true) {
+            const char symbol = (index == 0) ? 'X' : 'O'; 
             std::cout << "Имя игрока " << symbol << " (/menu — назад, /exit — выход): ";
-            if (!readInput(line) || compareText(line, "/menu") == 0) { // если readInput вернул false или введена команда /menu
-                return false; // выходим из readNames, старые имена не меняются
+            if (!readInput(line) || compareText(line, "/menu") == 0) {
+                return false;
             }
-            if (!validPlayerName(line)) { // если введенное имя не прошло проверку
+            if (!validPlayerName(line)) {
                 std::cout << "Введите имя длиной 1–127 байт. Символ / в начале зарезервирован для команд.\n";
-            } else if (index == 1 && compareText(line, names[0]) == 0) {  // если вводим второе имя и оно совпадает с первым
+            } else if (index == 1 && compareText(line, names[0]) == 0) {
                 std::cout << "У игроков должны быть разные имена.\n";
             } else {
                 copyText(names[index], NAME_CAPACITY, line);  // копируем символы из line в массив имени текущего игрока
-                break; // выходим из while, внешний for переходит к следующему игроку
+                break;
             }
         }
     }
-    copyText(firstPlayerName, NAME_CAPACITY, names[0]);     // меняем имена в ConsoleApp только после того как оба имени прошли проверки
+    copyText(firstPlayerName, NAME_CAPACITY, names[0]); // меняем имена в ConsoleApp только после того как оба имени прошли проверки
     copyText(secondPlayerName, NAME_CAPACITY, names[1]);
     std::cout << "Игроки: " << firstPlayerName << " (X), " << secondPlayerName << " (O).\n";
-    return true; // оба имени записаны, можно начинать игру
+    return true;
 }
 
+// выводим игровое поле с номерами строк и столбцов
+// не изменяем ни состояние партии, ни атрибуты класса
 void ConsoleApp::printBoard(const Game& game) const {
     std::cout << "  ";
     for (int column = 1; column <= BOARD_SIZE; ++column) {
-        std::cout << ' ' << column;
+        std::cout << ' ' << column;  // оставляем место для номеров строк
     }
     std::cout << '\n';
-    for (int row = 0; row < BOARD_SIZE; ++row) {
-        std::cout << row + 1 << ' ';
-        for (int cell : game.board[row]) {
-            if (cell == 1) {
+    for (int row = 0; row < BOARD_SIZE; ++row) { 
+        std::cout << row + 1 << ' ';  // пользователь видит номера с 1, хотя индексы начинаются с 0
+        for (int cell : game.board[row]) {// перебираем значения клеток текущей строки поля
+            if (cell == 1) { // управляющие последовательности меняют цвет текста и сбрасывают его после вывода
                 std::cout << " \x1b[31mX\x1b[0m";
             } else if (cell == 2) {
                 std::cout << " \x1b[34mO\x1b[0m";
@@ -102,40 +107,44 @@ void ConsoleApp::printBoard(const Game& game) const {
     }
 }
 
+// выполняем игровой цикл до победы, ничьей или выхода пользователя
+// принимаем game по ссылке чтобы ходы меняли состояние оригинальной партии
 void ConsoleApp::play(Game& game) {
     InputLine line;
     while (true) {
         const bool crosses = game.currentPlayer == 1;
-        const char* name = crosses ? game.firstPlayerName : game.secondPlayerName;
+        const char* name = crosses ? game.firstPlayerName : game.secondPlayerName; // получаем указатель на имя текущего игрока без копирования массива
         std::cout << "\nХодит " << name << (crosses ? " (X)\n" : " (O)\n");
         printBoard(game);
         std::cout << "/save — сохранить, /menu — в меню без сохранения, /exit — выход.\n"
-                  << "Введите строку и столбец (например 3 5): ";
-        if (!readInput(line) || compareText(line, "/menu") == 0) {
+                  << "Введите строку и столбец (например 3 5): "; 
+        if (!readInput(line) || compareText(line, "/menu") == 0) { // при отмене ввода или команде /menu возвращаемся в главное меню
             return;
         }
-        if (compareText(line, "/save") == 0) {
+        if (compareText(line, "/save") == 0) { // проверяем команду сохранения до разбора координат
             const char* error = GameStorage::saveGame(game);
-            if (error == nullptr) {
+            if (error == nullptr) { // функции хранения возвращают nullptr при успехе или указатель на текст ошибки
                 std::cout << "Партия сохранена.\n";
             } else {
                 std::cout << error << '\n';
             }
-            continue;
+            continue; // сохранение не считается ходом, поэтому начинаем цикл заново
         }
         int row = 0;
         int column = 0;
         if (!parseMove(line, row, column)) {
             std::cout << "Введите два целых числа от 1 до 9 через пробел.\n";
-            continue;
+            continue; // при неправильном вводе не передаем ход игровому модулю
         }
-
+        // переводим координаты пользователя в индексы массива
+        // makeMove изменяет поле, проверяет результат хода и при продолжении игры меняет игрока
         const MoveResult result = GameRules::makeMove(game, row - 1, column - 1);
         if (result == MoveResult::Occupied) {
             std::cout << "Эта клетка уже занята.\n";
         } else if (result == MoveResult::Win) {
             printBoard(game);
             std::cout << "Победа: " << name << "!\n";
+            // передаем id партии чтобы одна победа не учитывалась несколько раз
             const char* error = GameStorage::recordWin(game.gameId, name);
             if (error != nullptr) {
                 std::cout << "Победа не записана. " << error << '\n';
@@ -144,11 +153,12 @@ void ConsoleApp::play(Game& game) {
         } else if (result == MoveResult::Draw) {
             printBoard(game);
             std::cout << "Ничья. Поле заполнено.\n";
-            return;
+            return;  // после обычного хода цикл продолжается с новым игроком
+        // при занятой клетке текущий игрок остается прежним
         }
     }
 }
-
+// загружаем таблицу побед из модуля хранения и выводим ее в консоль
 void ConsoleApp::showScores() {
     ScoreTable scores;
     const char* error = GameStorage::loadScores(scores);
@@ -160,14 +170,15 @@ void ConsoleApp::showScores() {
     if (scores.count == 0) {
         std::cout << "Пока нет побед.\n";
     }
+    // перебираем только заполненные записи, не весь выделенный массив
     for (int index = 0; index < scores.count; ++index) {
         std::cout << index + 1 << ". " << scores.entries[index].name << " — " << scores.entries[index].wins << '\n';
     }
 }
-
+// запускаем главное меню и вызываем методы в зависимости от выбора пользователя
 void ConsoleApp::run() {
     InputLine choice;
-    while (!exitRequested) {
+    while (!exitRequested) { // флаг позволяет завершить приложение даже при вводе /exit внутри других методов
         std::cout << "\nГОМОКУ\n"
                   << "1 — Имена игроков\n2 — Новая игра\n3 — Загрузить\n"
                   << "4 — Таблица побед\n0 или /exit — Выход\nВыберите пункт: ";
@@ -176,13 +187,16 @@ void ConsoleApp::run() {
         }
         if (compareText(choice, "1") == 0) {
             readNames();
-        } else if (compareText(choice, "2") == 0) {
+        } else if (compareText(choice, "2") == 0) {  // запрашиваем имена только если они еще не были введены
+            // при отмене ввода не создаем новую партию
             if (firstPlayerName[0] == '\0' && !readNames()) {
                 continue;
             }
-            Game game;
+            Game game; // создаем новую партию с начальным состоянием из game.h
+    // переносим имена из атрибутов класса в данные конкретной партии
             copyText(game.firstPlayerName, NAME_CAPACITY, firstPlayerName);
             copyText(game.secondPlayerName, NAME_CAPACITY, secondPlayerName);
+            // создаем идентификатор для учета победы именно этой партии
             if (!GameStorage::newGameId(game.gameId)) {
                 std::cout << "Не удалось создать номер партии.\n";
                 continue;
@@ -192,6 +206,7 @@ void ConsoleApp::run() {
             Game game;
             const char* error = GameStorage::loadGame(game);
             if (error == nullptr) {
+                // обновляем имена в консоли чтобы они совпадали с именами загруженной партии
                 copyText(firstPlayerName, NAME_CAPACITY, game.firstPlayerName);
                 copyText(secondPlayerName, NAME_CAPACITY, game.secondPlayerName);
                 play(game);
