@@ -20,9 +20,8 @@ bool parseMove(const char* line, int& row, int& column) {
     while (line[index] == ' ' || line[index] == '\t') {
         ++index; // переходим к следующему символу
     }
-
-    if (line[index] < '1' || line[index] > '9' // проверяем вторую цифру и убеждаемся что после нее ничего нет
-
+// проверяем вторую цифру и отсутствие лишних символов после нее
+    if (line[index] < '1' || line[index] > '9' 
         || line[index + 1] != '\0') {
         return false;
     }
@@ -33,9 +32,10 @@ bool parseMove(const char* line, int& row, int& column) {
     return true; 
 }
 
-} 
-
-bool ConsoleApp::readInput(InputLine& line) { // считываем текст пользователя и проверяем не хочет ли он выйти
+}
+// считываем текст пользователя и проверяем команду выхода
+// передаем массив по ссылке чтобы сохранить его размер и записывать данные в оригинал
+bool ConsoleApp::readInput(InputLine& line) { 
     while (true) { // повторяем ввод пока не получим строку или не завершим работу
         if (std::cin.getline(line, sizeof(line))) { // считываем целую строку в массив с учетом его размера
             trimText(line);
@@ -87,9 +87,9 @@ bool ConsoleApp::readNames() {
 // выводим игровое поле с номерами строк и столбцов
 // не изменяем ни состояние партии, ни атрибуты класса
 void ConsoleApp::printBoard(const Game& game) const {
-    std::cout << "  ";
+    std::cout << "  "; // оставляем место для номеров строк
     for (int column = 1; column <= BOARD_SIZE; ++column) {
-        std::cout << ' ' << column;  // оставляем место для номеров строк
+        std::cout << ' ' << column;
     }
     std::cout << '\n';
     for (int row = 0; row < BOARD_SIZE; ++row) { 
@@ -118,7 +118,7 @@ void ConsoleApp::play(Game& game) {
         printBoard(game);
         std::cout << "/save — сохранить, /menu — в меню без сохранения, /exit — выход.\n"
                   << "Введите строку и столбец (например 3 5): "; 
-        if (!readInput(line) || compareText(line, "/menu") == 0) { // при отмене ввода или команде /menu возвращаемся в главное меню
+        if (!readInput(line) || compareText(line, "/menu") == 0) { // завершаем игровой цикл при выходе из приложения или возврате в меню
             return;
         }
         if (compareText(line, "/save") == 0) { // проверяем команду сохранения до разбора координат
@@ -153,9 +153,9 @@ void ConsoleApp::play(Game& game) {
         } else if (result == MoveResult::Draw) {
             printBoard(game);
             std::cout << "Ничья. Поле заполнено.\n";
-            return;  // после обычного хода цикл продолжается с новым игроком
+            return;
+        } // после обычного хода цикл продолжается с новым игроком
         // при занятой клетке текущий игрок остается прежним
-        }
     }
 }
 // загружаем таблицу побед из модуля хранения и выводим ее в консоль
