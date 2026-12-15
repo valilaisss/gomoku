@@ -48,7 +48,7 @@ bool readPosition(FileReader& file, Game& game) {
         || file.readLine(game.gameId, sizeof(game.gameId)) != LineResult::Line
         || file.readLine(game.firstPlayerName, NAME_CAPACITY) != LineResult::Line
         || file.readLine(game.secondPlayerName, NAME_CAPACITY) != LineResult::Line
-        || file.readLine(turn, sizeof(turn)) != LineResult::Line || (turn[0] != '1' && turn[0] != '2')) {
+        || file.readLine(turn, sizeof(turn)) != LineResult::Line) {
         return false;
     }
     game.currentPlayer = turn[0] - '0';
@@ -140,7 +140,7 @@ void sortScores(ScoreTable& scores) {
     }
 }
 
-} // namespace
+}
 
 // Создаёт ID новой партии. Превращает 16 случайных байтов в 32 символа и записывает их в id.
 bool GameStorage::newGameId(GameId& id) {
