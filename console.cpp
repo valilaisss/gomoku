@@ -2,82 +2,83 @@
 #include "storage.h"
 #include <iostream>
 
-namespace {
+namespace { // функции внутри используются только в этом файле
 
-bool parseMove(const char* line, int& row, int& column) {
-    if (line[0] < '1' || line[0] > '9') {
-        return false;
+bool parseMove(const char* line, int& row, int& column) { // получаем две координаты из введенного текста
+    if (line[0] < '1' || line[0] > '9') { // проверяем что первый символ является цифрой от 1 до 9
+        return false; // первая координата неправильная
     }
 
-    int index = 1;
-
-    if (line[index] != ' ' && line[index] != '\t') {
-        return false;
+    int index = 1; // переходим к символу после первой цифры
+    if (line[index] != ' ' && line[index] != '\t') {  // проверяем что после первой цифры есть пробел или табуляция
+        return false; // между координатами нет разделителя
     }
-
+    
+    // пропускаем все пробелы и табуляции между координатами
     while (line[index] == ' ' || line[index] == '\t') {
-        ++index;
+        ++index; // переходим к следующему символу
     }
 
-    if (line[index] < '1' || line[index] > '9'
+    if (line[index] < '1' || line[index] > '9' // проверяем вторую цифру и убеждаемся что после нее ничего нет
+
         || line[index + 1] != '\0') {
-        return false;
+        return false; // вторая координата неправильная или есть лишний текст
     }
 
-    row = line[0] - '0';
-    column = line[index] - '0';
+    row = line[0] - '0'; // превращаем первую цифру из символа в число
+    column = line[index] - '0'; // превращаем вторую цифру в число
 
-    return true;
+    return true; // обе координаты получены правильно
 }
 
-}
+} // конец вспомогательных функций
 
-bool ConsoleApp::readInput(InputLine& line) {
-    while (true) {
-        if (std::cin.getline(line, sizeof(line))) {
-            trimText(line);
-            exitRequested = compareText(line, "/exit") == 0;
-            return !exitRequested;
+bool ConsoleApp::readInput(InputLine& line) { // считываем текст пользователя и проверяем не хочет ли он выйти
+    while (true) { // повторяем ввод пока не получим строку или не завершим работу
+        if (std::cin.getline(line, sizeof(line))) { // считываем целую строку в массив с учетом его размера
+            trimText(line); // убираем лишние пробелы по краям строки
+            exitRequested = compareText(line, "/exit") == 0; // проверяем команду выхода
+            return !exitRequested; // возвращаем false при выходе, иначе true
         }
 
-        // убираем остаток слишком длинной строки
-        while (std::cin.fail() && !std::cin.eof() && !std::cin.bad()) {
-            std::cin.clear();
-            std::cin.getline(line, sizeof(line));
+        // если строка слишком длинная, дочитываем ее оставшуюся часть
+        while (std::cin.fail() && !std::cin.eof() && !std::cin.bad()) { 
+            std::cin.clear(); // сбрасываем состояние ошибки ввода
+            std::cin.getline(line, sizeof(line)); // считываем оставшуюся часть строки
         }
-
-        if (std::cin.eof() || std::cin.bad()) {
-            exitRequested = true;
-            return false;
+        
+        if (std::cin.eof() || std::cin.bad()) {         // проверяем закончился ли ввод или произошла серьезная ошибка
+            exitRequested = true; // сообщаем приложению что нужно завершить работу
+            return false; // продолжать ввод нельзя
         }
 
         std::cout << "Слишком длинная строка. Повторите ввод: ";
     }
 }
 bool ConsoleApp::readNames() {
-    PlayerName names[2]{};
-    InputLine line;
-    for (int index = 0; index < 2; ++index) {
-        while (true) {
-            const char symbol = (index == 0) ? 'X' : 'O';
+    PlayerName names[2]{}; // создаем два массива по 128 байт, все элементы изначально равны нулю
+    InputLine line; // массив на 512 байт, в который будем записывать ввод
+    for (int index = 0; index < 2; ++index) { // index = 0 для первого игрока, index = 1 для второго
+        while (true) { // повторяем ввод одного имени пока оно не пройдет проверки
+            const char symbol = (index == 0) ? 'X' : 'O'; // если index равен 0, записываем X, иначе O
             std::cout << "Имя игрока " << symbol << " (/menu — назад, /exit — выход): ";
-            if (!readInput(line) || compareText(line, "/menu") == 0) {
-                return false;
+            if (!readInput(line) || compareText(line, "/menu") == 0) { // если readInput вернул false или введена команда /menu
+                return false; // выходим из readNames, старые имена не меняются
             }
-            if (!validPlayerName(line)) {
+            if (!validPlayerName(line)) { // если введенное имя не прошло проверку
                 std::cout << "Введите имя длиной 1–127 байт. Символ / в начале зарезервирован для команд.\n";
-            } else if (index == 1 && compareText(line, names[0]) == 0) {
+            } else if (index == 1 && compareText(line, names[0]) == 0) {  // если вводим второе имя и оно совпадает с первым
                 std::cout << "У игроков должны быть разные имена.\n";
             } else {
-                copyText(names[index], NAME_CAPACITY, line);
-                break;
+                copyText(names[index], NAME_CAPACITY, line);  // копируем символы из line в массив имени текущего игрока
+                break; // выходим из while, внешний for переходит к следующему игроку
             }
         }
     }
-    copyText(firstPlayerName, NAME_CAPACITY, names[0]);
+    copyText(firstPlayerName, NAME_CAPACITY, names[0]);     // меняем имена в ConsoleApp только после того как оба имени прошли проверки
     copyText(secondPlayerName, NAME_CAPACITY, names[1]);
     std::cout << "Игроки: " << firstPlayerName << " (X), " << secondPlayerName << " (O).\n";
-    return true;
+    return true; // оба имени записаны, можно начинать игру
 }
 
 void ConsoleApp::printBoard(const Game& game) const {
