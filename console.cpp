@@ -2,80 +2,58 @@
 #include "storage.h"
 #include <iostream>
 
-namespace { // функции внутри нужны только в этом файле
+namespace {
 
-bool readCoordinate(const char*& cursor, int& value) {
-    if (*cursor == '+') {
-        ++cursor;
-    }
-    value = 0;
-     // проверяем что первый символ является цифрой
-    if (*cursor < '0' || *cursor > '9') {
-        return false;
-    }
-    while (*cursor >= '0' && *cursor <= '9') {
-        value = value * 10 + (*cursor - '0'); // собираем число из символов
-        ++cursor; // переходим к следующему символу
-        if (value > BOARD_SIZE) {
-            return false;
-        }
-    }
-    return value >= 1;
-}
-// получаем номер строки и столбца из введенного текста
 bool parseMove(const char* line, int& row, int& column) {
-    if (!readCoordinate(line, row) || (*line != ' ' && *line != '\t')) {
+    if (line[0] < '1' || line[0] > '9') {
         return false;
     }
-    while (*line == ' ' || *line == '\t') {
-        ++line;
+
+    int index = 1;
+
+    if (line[index] != ' ' && line[index] != '\t') {
+        return false;
     }
-    return readCoordinate(line, column) && *line == '\0';
-}
 
-bool containsInputNull(const InputLine& line) {
-    const auto length = std::cin.gcount() - (std::cin.eof() ? 0 : 1);
-    for (int index = 0; index < length; ++index) {
-        if (line[index] == '\0') {
-            return true;
-        }
+    while (line[index] == ' ' || line[index] == '\t') {
+        ++index;
     }
-    return false;
+
+    if (line[index] < '1' || line[index] > '9'
+        || line[index + 1] != '\0') {
+        return false;
+    }
+
+    row = line[0] - '0';
+    column = line[index] - '0';
+
+    return true;
 }
 
-void discardLineRemainder(InputLine& line) {
-    do {
-        std::cin.clear();
-        std::cin.getline(line, sizeof(line));
-    } while (std::cin.fail() && !std::cin.eof() && !std::cin.bad());
 }
-
-} 
 
 bool ConsoleApp::readInput(InputLine& line) {
     while (true) {
         if (std::cin.getline(line, sizeof(line))) {
-            if (containsInputNull(line)) {
-                std::cout << "В строке недопустимый символ. Повторите ввод: ";
-                continue;
-            }
             trimText(line);
             exitRequested = compareText(line, "/exit") == 0;
             return !exitRequested;
         }
+
+        // убираем остаток слишком длинной строки
+        while (std::cin.fail() && !std::cin.eof() && !std::cin.bad()) {
+            std::cin.clear();
+            std::cin.getline(line, sizeof(line));
+        }
+
         if (std::cin.eof() || std::cin.bad()) {
             exitRequested = true;
             return false;
         }
-        discardLineRemainder(line);
-        if (std::cin.eof() || std::cin.bad()) {
-            exitRequested = true;
-            return false;
-        }
+
         std::cout << "Слишком длинная строка. Повторите ввод: ";
     }
 }
-
 bool ConsoleApp::readNames() {
     PlayerName names[2]{};
     InputLine line;
